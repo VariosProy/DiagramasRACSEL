@@ -1,0 +1,116 @@
+---
+config:
+  theme: base
+  themeVariables:
+    fontFamily: "Inter, Segoe UI, Roboto, Helvetica, Arial, sans-serif"
+    noteBkgColor: "#2f6f9f"
+    noteBorderColor: "#2f6f9f"
+    noteTextColor: "#ffffff"
+    signalColor: "#173a4d"
+    signalTextColor: "#173a4d"
+    actorLineColor: "#b9c6cf"
+    sequenceNumberColor: "#ffffff"
+    labelBoxBkgColor: "#e4f1e8"
+    labelBoxBorderColor: "#009961"
+    loopTextColor: "#003d59"
+    activationBkgColor: "#e9ddfb"
+    activationBorderColor: "#8a5cd6"
+  sequence:
+    noteMargin: 20
+    boxMargin: 20
+    messageMargin: 45
+    actorMargin: 259
+  themeCSS: "rect[name=HA]{fill:#e0ebfb !important;stroke:#2f6fd6 !important} rect[name=MPI]{fill:#e3f1fb !important;stroke:#2a8fc9 !important} rect[name=TS]{fill:#ece4fb !important;stroke:#8a5cd6 !important} rect[name=GZ]{fill:#c9dbe6 !important;stroke:#003d59 !important} rect[name=CDSS]{fill:#eef1fb !important;stroke:#5468c9 !important} rect[name=P]{fill:#eef1fb !important;stroke:#5468c9 !important} rect[name=NA]{fill:#dcf3ef !important;stroke:#14a085 !important} rect[name=NLP]{fill:#eef1fb !important;stroke:#5468c9 !important} .actor{stroke-width:1.5px} text.actor tspan{fill:#173a4d !important;font-weight:600} .labelBox{fill:#e4f1e8 !important;stroke:#009961 !important}"
+---
+sequenceDiagram
+autonumber
+participant HA as HIS_País_A<br/>(del país)
+participant MPI as MPI<br/>(Gazelle, IHE)
+participant TS as Servidor_Terminológico_País_A<br/>(PH4H, por confirmar)
+participant GZ as Gazelle<br/>(IHE)
+participant CDSS as CDSS_País_A<br/>(nodo PH4H)
+participant P as Servicio_Prescripción_País_A<br/>(nodo PH4H)
+participant NA as Nodo_País_A<br/>(nodo PH4H)
+participant NLP as Servicio_Codificación_Automática
+Note over HA, NLP: GUION · Actúa: equipo de A (clínico y técnico).<br/>Punto de partida: paciente registrado, con medicamentos, alergias y diagnósticos en su IPS.<br/>Éxito: el CDSS alerta sobre la receta y el clínico decide, registrando el motivo.
+
+rect rgb(242, 247, 251)
+Note over HA, NLP: Fase 0: Identificación federada e inicio de la atención ambulatoria
+HA->>HA: Inicia la atención con el<br/>identificador del paciente<br/>y dominio de origen
+HA->>MPI: Resuelve identidad y correlaciona<br/>identificadores entre dominios
+MPI-->>HA: Identidad federada e identificador<br/>del paciente en el dominio destino
+Note over HA, MPI: Continuar tras confirmar una identidad inequívoca<br/>Resolver coincidencias ambiguas o ausentes antes del registro
+HA->>NA: Consulta antecedentes, alergias y<br/>medicación del paciente identificado
+NA-->>HA: Contexto clínico disponible
+HA->>HA: Abre el encuentro<br/>ambulatorio asociado<br/>al paciente
+end
+
+rect rgb(242, 247, 251)
+Note over HA, NLP: Fase 1: Atención y registro clínico codificado
+HA->>HA: Registra anamnesis,<br/>hallazgos, diagnósticos<br/>y plan
+HA->>TS: Busca conceptos y valida<br/>códigos en conjuntos de valores
+TS-->>HA: Código, sistema, versión y<br/>descripción de los conceptos
+HA->>HA: Confirma los conceptos<br/>que representan<br/>los hallazgos
+HA->>NA: Guarda el encuentro y el<br/>registro clínico codificado
+NA-->>HA: Confirmación e identificadores<br/>de los registros
+end
+
+rect rgb(242, 247, 251)
+Note over HA, NLP: Fase 2: Órdenes y prescripciones estructuradas con apoyo del CDSS
+HA->>HA: Prepara órdenes de<br/>estudios y prescripciones
+HA->>TS: Valida códigos de<br/>procedimientos y medicamentos
+TS-->>HA: Conceptos válidos y descripciones
+HA->>HA: Prepara ServiceRequest<br/>y MedicationRequest<br/>(paciente, indicación, datos de la orden,<br/>dosis, vía, frecuencia y duración<br/>cuando corresponda)
+HA->>CDSS: Evalúa la prescripción propuesta con<br/>la medicación activa, alergias<br/>y contexto clínico
+CDSS-->>HA: Resultado de la evaluación y<br/>alertas de interacción, si existen
+opt Existen alertas de interacción
+HA->>HA: Muestra alertas, severidad,<br/>evidencia y<br/>recomendaciones
+HA->>HA: Modifica o cancela la<br/>prescripción, o justifica su<br/>continuidad cuando esté permitido
+HA->>NA: Registra la alerta y la decisión clínica<br/>con autor y fecha
+NA-->>HA: Decisión registrada
+opt Se modifica la prescripción
+HA->>CDSS: Reevalúa la prescripción modificada
+CDSS-->>HA: Evaluación actualizada
+end
+end
+end
+
+rect rgb(242, 247, 251)
+Note over HA, NLP: Fase 3: PHARM-5 Submit Medication Order (FHIR R5), escenario de creación de una prescripción<br/>HIS_País_A = Medication Order Placer, Servicio_Prescripción = Medication Order Receiver
+opt Hay una prescripción autorizada para emitir
+HA->>HA: Verifica que el<br/>MedicationRequest sea<br/>consistente y ejecutable
+HA->>P: POST /MedicationRequest<br/>Content-Type: application/fhir+json<br/>Cuerpo: recurso MedicationRequest
+P->>P: Procesa y almacena<br/>o reenvía la orden
+P-->>HA: HTTP 201 Created<br/>MedicationRequest creado con id y versión asignados
+HA->>NA: Registra identificador, versión<br/>y estado de la prescripción
+NA-->>HA: Prescripción vinculada al<br/>paciente y al encuentro
+HA->>HA: Confirma la emisión<br/>de la prescripción
+end
+end
+
+rect rgb(242, 247, 251)
+Note over HA, NLP: Fase 4: Codificación automática verificable de un documento en texto libre
+HA->>HA: Incorpora el documento<br/>clínico original<br/>en texto libre
+HA->>NA: Conserva el documento original<br/>con identificador y versión
+NA-->>HA: Referencia a la versión original
+HA->>NLP: Solicita la codificación del texto con<br/>referencia a su versión original
+NLP->>TS: Busca y valida los conceptos<br/>extraídos del documento
+TS-->>NLP: Códigos, sistemas, versiones<br/>y descripciones
+NLP-->>HA: Propuestas de códigos con fragmento textual de evidencia,<br/>ubicación en el original y referencia<br/>a la versión procesada
+HA->>HA: Presenta cada código con<br/>su evidencia en el<br/>documento original
+HA->>HA: Verifica la correspondencia y<br/>acepta, corrige o rechaza<br/>las propuestas
+opt Se corrigen códigos propuestos
+HA->>TS: Valida los códigos corregidos
+TS-->>HA: Resultado de la validación
+end
+HA->>NA: Guarda la codificación validada y la trazabilidad<br/>al original, autor de la revisión, fecha<br/>y versión del servicio utilizado
+NA-->>HA: Codificación y evidencia<br/>disponibles para verificación
+end
+
+rect rgb(242, 247, 251)
+Note over HA, NLP: Fase 5: Cierre de la atención ambulatoria
+HA->>NA: Guarda el cierre del encuentro<br/>y el plan de seguimiento
+NA-->>HA: Atención registrada
+HA->>HA: Resumen de la atención,<br/>órdenes, prescripciones y<br/>decisiones sobre alertas
+Note over HA, NLP: Resultado esperado: el equipo realiza una atención ambulatoria completa con identificación federada del paciente<br/>y registro codificado mediante servicios de terminología, emite órdenes y prescripciones estructuradas,<br/>recibe y gestiona alertas de interacción generadas por un CDSS, y obtiene una codificación automática<br/>a partir de un documento clínico en texto libre, verificable contra el contenido original.
+end
