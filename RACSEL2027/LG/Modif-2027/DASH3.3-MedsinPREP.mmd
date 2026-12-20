@@ -1,0 +1,213 @@
+---
+config:
+  theme: base
+  themeVariables:
+    fontFamily: "Inter, Segoe UI, Roboto, Helvetica, Arial, sans-serif"
+    noteBkgColor: "#2f6f9f"
+    noteBorderColor: "#2f6f9f"
+    noteTextColor: "#ffffff"
+    signalColor: "#173a4d"
+    signalTextColor: "#173a4d"
+    actorLineColor: "#b9c6cf"
+    sequenceNumberColor: "#ffffff"
+    labelBoxBkgColor: "#e4f1e8"
+    labelBoxBorderColor: "#009961"
+    loopTextColor: "#003d59"
+    activationBkgColor: "#e9ddfb"
+    activationBorderColor: "#8a5cd6"
+  sequence:
+    noteMargin: 20
+    boxMargin: 20
+    messageMargin: 45
+    actorMargin: 90
+  themeCSS: "rect[name=HA]{fill:#e0ebfb !important;stroke:#2f6fd6 !important} rect[name=MPI]{fill:#e3f1fb !important;stroke:#2a8fc9 !important} rect[name=TS]{fill:#ece4fb !important;stroke:#8a5cd6 !important} rect[name=PUB]{fill:#ece4fb !important;stroke:#8a5cd6 !important} rect[name=REP]{fill:#ece4fb !important;stroke:#8a5cd6 !important} rect[name=CDSS]{fill:#ece4fb !important;stroke:#8a5cd6 !important} rect[name=NA]{fill:#dcf3ef !important;stroke:#14a085 !important} .actor{stroke-width:1.5px} text.actor tspan{fill:#173a4d !important;font-weight:600}"
+---
+
+sequenceDiagram
+autonumber
+
+participant HA as HIS_País_A<br/>(Guideline Performer)
+participant MPI as MPI<br/>(Gazelle, IHE)
+participant TS as Servidor_Terminológico<br/>País_A
+%%participant PUB as Herramienta_Autoría_CCG<br/>(Guideline Publisher)
+%%participant REP as Repositorio_CCG<br/>(Guideline Repository)
+participant CDSS as CDSS_País_A<br/>(Guideline Engine)
+participant NA as Nodo_País_A<br/>(PH4H)
+
+Note over HA, NA: GUION · Evaluación de contraindicaciones y prescripción electrónica.<br/>Éxito: el profesional evalúa las recomendaciones y emite una prescripción autorizada.
+
+%% %% =====================================================
+%% %% FASE 0 - PUBLICACION Y DISTRIBUCION CCG
+%% %% =====================================================
+
+%% rect rgb(238, 231, 250)
+
+%%     Note over PUB, CDSS: Fase 0: Preparación, publicación y distribución de guías clínicas computables (CCG)
+
+%%     opt Actualización de una guía existente
+
+%%         PUB->>REP: QRPH-61 Search for Guidelines<br/>npm search term
+%%         REP-->>PUB: Lista de paquetes CCG disponibles
+
+%%         PUB->>REP: QRPH-62 Retrieve Guideline<br/>npm install package@version
+%%         REP-->>PUB: Paquete CCG (.tgz)
+
+%%     end
+
+%%     PUB->>PUB: Define o actualiza reglas clínicas<br/>de contraindicaciones e interacciones
+
+%%     PUB->>PUB: Genera paquete FHIR CCG<br/>PlanDefinition, ActivityDefinition,<br/>Library y terminologías
+
+%%     PUB->>PUB: Ejecuta npm shrinkwrap
+
+%%     PUB->>REP: QRPH-63 Publish Guideline<br/>npm publish package
+
+%%     REP->>REP: Procesa, almacena y cataloga<br/>el paquete CCG
+
+%%     REP-->>PUB: HTTP 200 OK
+
+%%     loop Sincronización periódica de guías clínicas
+
+%%         CDSS->>REP: QRPH-61 Search for Guidelines<br/>npm search term
+
+%%         REP-->>CDSS: Lista de guías y versiones disponibles
+
+%%         opt Existe una guía nueva o actualizada
+
+%%             CDSS->>REP: QRPH-62 Retrieve Guideline<br/>npm install package@version
+
+%%             REP-->>CDSS: Paquete CCG (.tgz)
+
+%%             CDSS->>CDSS: Incorpora los artefactos FHIR<br/>y sus dependencias
+
+%%             CDSS->>CDSS: Carga las reglas clínicas<br/>para su posterior ejecución
+
+%%         end
+
+%%     end
+
+%%     Note over REP, CDSS: Guías clínicas disponibles para su ejecución.<br/>Esta fase no intercambia datos clínicos de pacientes.
+
+%% end
+
+%% =====================================================
+%% FASE 1 - IDENTIFICACION Y CONTEXTO CLINICO
+%% =====================================================
+
+rect rgb(242, 247, 251)
+
+    Note over HA, NA: Fase 1: Identificación federada e inicio de la atención ambulatoria
+
+    HA->>MPI: ITI-78<br/>GET Patient?identifier=system|value
+
+    MPI-->>HA: Retorna paciente
+
+    HA->>TS: ITI-98 / ITI-101<br/>Consulta y validación terminológica
+
+    TS-->>HA: Retorna resultados terminológicos
+
+    HA->>HA: Registra la atención ambulatoria<br/>Encounter
+
+    HA->>HA: Crea o recupera IPS del paciente
+
+    HA->>HA: Identifica las guías CCG aplicables<br/>al paciente y al contexto clínico
+
+end
+
+%% =====================================================
+%% FASE 2 - APLICACION DE GUIAS CCG
+%% =====================================================
+
+rect rgb(238, 231, 250)
+
+    Note over HA, CDSS: Fase 2: Evaluación de contraindicaciones mediante CCG<br/>Guideline Performer - Guideline Engine
+
+    HA->>HA: Profesional propone una medicación<br/>candidata a prescribir
+
+    HA->>HA: Prepara el Bundle CCG Data-in<br/>IPS, Encounter y contexto clínico,<br/>medicación activa, alergias,<br/>diagnósticos y medicación candidata
+
+    loop Evaluación inicial y reevaluaciones requeridas
+
+        HA->>CDSS: QRPH-64 Apply Guideline<br/>POST /PlanDefinition/id/$apply<br/>Parameters: subject, encounter, data<br/>y parámetros adicionales de las reglas
+
+        CDSS->>CDSS: Identifica las reglas clínicas aplicables
+
+        CDSS->>CDSS: Ejecuta la lógica clínica de las CCG<br/>sobre la información del paciente
+
+        CDSS-->>HA: Bundle de recursos Request<br/>RequestGroup y acciones recomendadas
+
+        alt Existen acciones o recomendaciones
+
+            HA->>HA: Procesa acciones CCG<br/>y presenta recomendaciones al profesional
+
+            opt Se identifican contraindicaciones o interacciones
+
+                HA->>HA: Presenta alertas, evidencia<br/>y recomendaciones disponibles
+
+                HA->>HA: Profesional evalúa la recomendación<br/>y decide si modifica, cancela<br/>o mantiene la propuesta según corresponda
+
+            end
+
+            HA->>HA: Registra la decisión clínica<br/>y el Resulting Data de las acciones
+
+            HA->>HA: Actualiza el Bundle Data-in<br/>para la siguiente evaluación
+
+        else No existen acciones adicionales
+
+            HA->>HA: Finaliza el ciclo de evaluación CCG
+
+        end
+
+    end
+
+    Note over HA, CDSS: Registrar auditoría de las solicitudes y respuestas QRPH-64.
+
+    HA->>HA: Persiste decisiones y resultados<br/>de la evaluación clínica
+
+    HA->>HA: Actualiza el IPS según corresponda
+
+    HA->>NA: ITI-65 Provide Document Bundle<br/>Publica IPS actualizado
+
+    NA-->>HA: Respuesta de la transacción
+
+end
+
+%% =====================================================
+%% FASE 3 - EMISION DE LA PRESCRIPCION
+%% =====================================================
+
+rect rgb(228, 244, 235)
+
+    Note over HA, NA: Fase 3: PHARM-5 Submit Medication Order<br/>HIS = Medication Order Placer<br/>Nodo País A = Medication Order Receiver
+
+    alt Existe una prescripción autorizada para emitir
+
+        HA->>HA: Genera el MedicationRequest definitivo
+
+        HA->>HA: Adapta y valida el recurso<br/>contra el perfil MedicationOrder aplicable
+
+        HA->>NA: PHARM-5 Submit Medication Order<br/>POST /MedicationRequest<br/>Content-Type: application/fhir+json
+
+        NA->>NA: Procesa y almacena<br/>o reenvía la orden
+
+        alt Prescripción registrada correctamente
+
+            NA-->>HA: HTTP 201 Created<br/>MedicationRequest con id y versión
+
+            HA->>HA: Confirma la emisión de la prescripción
+
+        else Error de procesamiento
+
+            NA-->>HA: HTTP Error<br/>OperationOutcome
+
+            HA->>HA: Gestiona el error de emisión
+
+        end
+
+    else Prescripción no autorizada
+
+        HA->>HA: Registra la decisión clínica<br/>No se ejecuta PHARM-5
+
+    end
+
+end
