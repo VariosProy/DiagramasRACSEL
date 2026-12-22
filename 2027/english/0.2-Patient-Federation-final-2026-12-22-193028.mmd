@@ -1,0 +1,71 @@
+%%{init: {'theme': 'base', 'themeVariables': {'noteBkgColor': '#FBE87A', 'noteBorderColor': '#D9BE2E', 'noteTextColor': '#16324A'}, 'sequence': {'noteMargin': 20, 'boxMargin': 20, 'messageMargin': 45, 'actorMargin': 794}, 'themeCSS': 'rect[name=HA]{fill:#FCE4F2 !important;stroke:#D6539B !important} rect[name=MPI]{fill:#DFF7F3 !important;stroke:#3FB6A8 !important}'}}%%
+sequenceDiagram
+autonumber
+participant HA as HIS_Country_A
+participant MPI as MPI
+
+rect rgb(235, 245, 255)
+Note over HA, MPI: Phase 0: Select the agreed test patient set (pre-Connectathon)
+end
+
+rect rgb(235, 245, 255)
+Note over HA, MPI: Phase 1: Register patient (pre-Connectathon)
+HA->>MPI: ITI-78 PDQm<br/>GET /Patient?identifier=[system]|[local_id]
+activate MPI
+alt Malformed request (unknown parameter or system)
+MPI-->>HA: 400 Bad Request<br/>(OperationOutcome)
+else Patient exists
+MPI-->>HA: 200 OK<br/>(Bundle with the Patient and its linked identifiers)
+Note over HA: Returned resource is reused.<br/>No duplicate is created
+else Patient does not exist
+MPI-->>HA: 200 OK<br/>(empty Bundle, total = 0)
+deactivate MPI
+HA->>MPI: ITI-104 PIXm Feed<br/>PUT /Patient?identifier=[system]|[local_id]<br/>(Patient with demographics)
+activate MPI
+alt Invalid resource (missing identifier, name or birth date)
+MPI-->>HA: 400 Bad Request / 422 Unprocessable Entity<br/>(OperationOutcome)
+else Matches several patients (ambiguous match)
+MPI-->>HA: 412 Precondition Failed<br/>(OperationOutcome)
+else Registration accepted
+MPI->>MPI: Deterministic / probabilistic<br/>matching and link with<br/>national identifier
+MPI-->>HA: 201 Created<br/>(Location: /Patient/[id], linked identifiers)
+end
+end
+deactivate MPI
+end
+
+rect rgb(235, 245, 255)
+Note over HA, MPI: Phase 2: Retrieve (pre-Connectathon)
+HA->>MPI: ITI-83 PIXm Query<br/>GET /Patient/$ihe-pix?sourceIdentifier=[system]|[local_id]<br/>&targetSystem=[national_system]
+activate MPI
+alt sourceIdentifier domain not recognised
+MPI-->>HA: 400 Bad Request<br/>(OperationOutcome)
+else targetSystem not recognised
+MPI-->>HA: 403 Forbidden<br/>(OperationOutcome)
+else Local identifier not registered
+MPI-->>HA: 404 Not Found<br/>(OperationOutcome)
+else Identifier found
+MPI-->>HA: 200 OK<br/>(Parameters with national targetIdentifier)
+end
+deactivate MPI
+HA->>MPI: ITI-78 PDQm<br/>GET /Patient?family=[surname]&given=[name]&birthdate=[date]
+activate MPI
+alt Search parameter not supported
+MPI-->>HA: 400 Bad Request<br/>(OperationOutcome)
+else No matches
+MPI-->>HA: 200 OK<br/>(empty Bundle, total = 0)
+else Matches
+MPI-->>HA: 200 OK<br/>(Bundle of Patient with their identifiers)
+end
+deactivate MPI
+end
+
+rect rgb(235, 245, 255)
+Note over HA, MPI: Phase 3: Verify (pre-Connectathon)
+HA->>HA: Check that the identifiers<br/>from ITI-83 and ITI-78<br/>belong to the same person
+alt Identifiers do not match
+HA->>HA: Flag patient for review<br/>(not used in Tracks 1 to 3)
+else Identifiers match
+HA->>HA: Patient federated and<br/>available for Tracks 1 to 3
+end
+end

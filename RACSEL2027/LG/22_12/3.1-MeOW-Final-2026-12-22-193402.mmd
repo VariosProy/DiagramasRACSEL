@@ -1,0 +1,76 @@
+---
+config:
+  theme: base
+  themeVariables:
+    noteBkgColor: '#FBE87A'
+    noteBorderColor: '#D9BE2E'
+    noteTextColor: '#16324A'
+  sequence:
+    noteMargin: 20
+    boxMargin: 20
+    messageMargin: 45
+    actorMargin: 150
+  themeCSS: >-
+    rect[name=HA]{fill:#FCE4F2 !important;stroke:#D6539B !important}
+    rect[name=MPI]{fill:#DFF7F3 !important;stroke:#3FB6A8 !important}
+    rect[name=TS]{fill:#FDEBD8 !important;stroke:#E2953A !important}
+    rect[name=NA]{fill:#DDF2FB !important;stroke:#3FA9D6 !important}
+    rect[name=AP]{fill:#DFF6E3 !important;stroke:#3FAE6B !important}
+    rect[name=W]{fill:#ECE6FB !important;stroke:#9B84D6 !important}
+    rect[name=P]{fill:#FCE1DE !important;stroke:#E0776A !important}
+    rect[name=PHB]{fill:#FFF3CF !important;stroke:#C99A22 !important}
+    rect[name=ITB]{fill:#E2E9FD !important;stroke:#6C86D6 !important}
+    rect[name=TN]{fill:#E4F5E1 !important;stroke:#7CC26A !important}
+---
+sequenceDiagram
+autonumber
+participant HA as HIS_País_A
+participant MPI as MPI
+participant TS as Servidor_Terminológico_País_A
+participant NA as Nodo_País_A
+participant AP as App_Paciente
+participant W as Wallet
+participant P as Servicio_Prescripción
+participant PHB as Farmacia_País_B
+participant ITB as ITB
+participant TN as GDHCN
+
+rect rgb(235, 245, 255)
+Note over HA, TN: Fase 0: Generar Medication Overview
+HA->>MPI: ITI-78 <G>
+MPI-->>HA: Retorna paciente
+HA->>TS: ITI-98 / ITI-101 <G>
+TS-->>HA: Retorna terminología
+HA->>HA: Crea Medication<br/>Overview
+HA->>NA: ITI-65: Guarda Medication Overview <G>
+NA-->>HA: OK
+end
+
+rect rgb(235, 245, 255)
+Note over HA, TN: Fase 1: Generar QR Medicamento HCERT
+AP->>NA: ITI-67: Busca Medication Overview <G>
+NA-->>AP: Retorna referencias a Medication Overview
+AP->>NA: ITI-68: Obtiene Medication Overview <G>
+NA-->>AP: Retorna Medication Overview
+AP->>AP: Selecciona medicamento
+AP->>P: Crea QR Medicamento HCERT
+P-->>AP: QR Medicamento HCERT generado
+opt Opcional
+AP-->>W: Envía QR Medicamento HCERT
+end
+end
+
+rect rgb(235, 245, 255)
+Note over HA, TN: Fase 2: Verificación en País B
+Note over AP, PHB: Presenta QR (desde App o Wallet)
+AP->>PHB: Presenta QR Medicamento HCERT
+opt Opcional
+W-->>PHB: Presenta QR Medicamento HCERT
+end
+PHB->>TN: Valida firma
+TN-->>PHB: Firma OK
+PHB->>ITB: Valida QR Medicamento HCERT
+ITB-->>PHB: Validación OK
+PHB->>PHB: Visualiza medicamento
+Note right of PHB: Verificación exitosa
+end

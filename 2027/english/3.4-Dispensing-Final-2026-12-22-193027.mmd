@@ -1,0 +1,60 @@
+---
+config:
+  theme: base
+  themeVariables:
+    noteBkgColor: '#FBE87A'
+    noteBorderColor: '#D9BE2E'
+    noteTextColor: '#16324A'
+  sequence:
+    noteMargin: 20
+    boxMargin: 20
+    messageMargin: 45
+    actorMargin: 780
+  themeCSS: >-
+    rect[name=PHA]{fill:#FFF3CF !important;stroke:#C99A22 !important}
+    rect[name=GZ]{fill:#EEF0F2 !important;stroke:#8A96A3 !important}
+    rect[name=VHLA]{fill:#FCE1DE !important;stroke:#E0776A !important}
+    rect[name=P]{fill:#DDF2FB !important;stroke:#3FA9D6 !important}
+---
+sequenceDiagram
+autonumber
+participant PHA as Pharmacy_Country_A
+%%participant GZ as Gazelle
+%%participant VHLA as VHL_Service_A
+%%participant P as Prescription_Service_Country_A
+participant P as Node_Country_A
+Note over PHA, P: Script. Acting: pharmacy of A.<br/>Starting point: prescription issued in 3.2.<br/>Success: the pharmacy dispenses and records (PHARM-8), and the same prescription cannot be dispensed twice.
+
+rect rgb(235,245,255)
+Note over PHA, P: Phase 1: PHARM-7 Retrieve Medication Orders (FHIR R5)
+PHA->>P: GET /MedicationRequest?identifier=system|value<br/>Accept: application/fhir+json
+P-->>PHA: Search Bundle with accessible MedicationRequests
+end
+
+%% rect rgb(235,245,255)
+%% Note over PHA, P: Phase 2: Validate the prescription and authorise the supply
+%% PHA->>PHA: Verifies patient, authenticity and<br/>origin of the prescription, prescriber,<br/>validity and a status that allows dispensing
+%% PHA->>P: Requests reservation of the quantity to supply<br/>with prescription, version and unique operation identifier
+%% P->>P: Atomically checks current status,<br/>previous supplies, authorised balance,<br/>repeats and concurrent reservations
+%% P->>P: Reserves the quantity and<br/>prevents its use by<br/>another operation
+%% P-->>PHA: Reservation confirmed<br/>and authorised quantity
+%% end
+
+rect rgb(235,245,255)
+Note over PHA, P: Phase 2: Actual dispensing and PHARM-8 Submit Medication Dispense
+PHA->>PHA: Prepares the medication and<br/>checks the authorised quantity
+PHA->>PHA: Supplies the medication and keeps a<br/>durable local record of what was<br/>actually dispensed and of the operation
+PHA->>PHA: Creates MedicationDispense with<br/>medication, quantity, patient,<br/>responsible person, supply date and reference<br/>authorizingPrescription to MedicationRequest
+PHA->>P: POST /MedicationDispense<br/>Content-Type: application/fhir+json<br/>Body: MedicationDispense with unique dispense identifier
+P->>P: Validates record and reservation,<br/>saves the dispense and updates<br/>balance and prescription status atomically
+P-->>PHA: HTTP 201 Created<br/>MedicationDispense with assigned id and version
+PHA->>PHA: Saves the confirmation and the<br/>reference to the central record
+end
+
+%% rect rgb(235,245,255)
+%% Note over PHA, P: Phase 5: Consistency and traceability after confirmed record
+%% Note over P, P: Partial supply: keep only the authorised balance and repeats<br/>No authorised supplies pending: close the prescription according to the applicable rules<br/>A partial supply does not imply completing the whole prescription
+%% P->>P: Keeps a record that authorised users<br/>can query, with prescription-dispense link,<br/>pharmacy, responsible person and date
+%% PHA->>PHA: Shows the receipt and the status<br/>confirmed or pending reconciliation
+%% Note over PHA, P: Expected result: the team validates and dispenses a digital prescription,<br/>and the dispense record is available and traceable,<br/>preventing a second unauthorised dispense of the same prescription.
+%% end

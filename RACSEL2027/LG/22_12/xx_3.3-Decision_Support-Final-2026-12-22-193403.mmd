@@ -1,0 +1,70 @@
+---
+config:
+  theme: base
+  themeVariables:
+    noteBkgColor: '#FBE87A'
+    noteBorderColor: '#D9BE2E'
+    noteTextColor: '#16324A'
+  sequence:
+    noteMargin: 20
+    boxMargin: 20
+    messageMargin: 45
+    actorMargin: 260
+  themeCSS: >-
+    rect[name=HA]{fill:#FCE4F2 !important;stroke:#D6539B !important}
+    rect[name=MPI]{fill:#DFF7F3 !important;stroke:#3FB6A8 !important}
+    rect[name=TS]{fill:#FDEBD8 !important;stroke:#E2953A !important}
+    rect[name=GZ]{fill:#EEF0F2 !important;stroke:#8A96A3 !important}
+    rect[name=CDSS]{fill:#F4E3F7 !important;stroke:#B565C9 !important}
+    rect[name=P]{fill:#FCE1DE !important;stroke:#E0776A !important}
+    rect[name=NA]{fill:#DDF2FB !important;stroke:#3FA9D6 !important}
+    rect[name=NLP]{fill:#E3EEF7 !important;stroke:#5B8DB8 !important}
+---
+sequenceDiagram
+autonumber
+participant HA as HIS_País_A
+participant MPI as MPI
+participant TS as Servidor_Terminológico_País_A
+%%participant GZ as Gazelle
+%%participant P as Servicio_Prescripción_País_A
+participant NA as Nodo_País_A
+participant CDSS as CDSS_País_A
+Note over HA, CDSS: Guion. Actúa: equipo de A (clínico y técnico).<br/>Punto de partida: paciente registrado y terminología de medicamentos cargada.<br/>Éxito: la receta estructurada y codificada queda en el servicio de prescripción (PHARM-5).
+
+rect rgb(235,245,255)
+Note over HA, CDSS: Fase 0: Identificación federada e inicio de la atención ambulatoria
+HA->>MPI: ITI-78 GET Patient ? identifier=system|value
+MPI-->>HA: Retorna paciente
+HA->>TS: ITI-98 / ITI-101
+TS-->>HA: Retorna terminología
+HA->>HA: Crea IPS
+end
+
+rect rgb(235,245,255)
+Note over HA, CDSS: Fase 1: Órdenes y prescripciones estructuradas con apoyo del CDSS
+HA->>CDSS: Evalúa la prescripción propuesta con<br/>la medicación activa, alergias<br/>y contexto clínico
+CDSS-->>HA: Resultado de la evaluación y<br/>alertas de interacción, si existen
+opt Existen alertas de interacción
+HA->>HA: Muestra alertas, severidad,<br/>evidencia y<br/>recomendaciones
+HA->>HA: Modifica o cancela la<br/>prescripción, o justifica su<br/>continuidad cuando esté permitido
+%%HA->>NA: Registra la alerta y la decisión clínica<br/>con autor y fecha
+%%NA-->>HA: Decisión registrada
+opt Se modifica la prescripción
+HA->>CDSS: Reevalúa la prescripción modificada
+CDSS-->>HA: Evaluación actualizada
+end
+end
+HA->>NA: ITI-65: Guarda IPS
+NA-->>HA: ACK
+end
+
+rect rgb(235,245,255)
+Note over HA, CDSS: Fase 2: PHARM-5 Submit Medication Order, escenario de creación de una prescripción<br/>HIS_País_A = Medication Order Placer, Servicio_Prescripción = Medication Order Receiver
+opt Hay una prescripción autorizada para emitir
+HA->>HA: Verifica que el<br/>MedicationRequest sea<br/>consistente y ejecutable
+HA->>NA: POST /MedicationRequest<br/>Content-Type: application/fhir+json<br/>Cuerpo: recurso MedicationRequest<br/>PHARM-5
+NA->>NA: Procesa y almacena<br/>o reenvía la orden
+NA-->>HA: HTTP 201 Created<br/>MedicationRequest creado con id y versión asignados
+HA->>HA: Confirma la emisión<br/>de la prescripción
+end
+end

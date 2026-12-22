@@ -1,0 +1,87 @@
+---
+config:
+  theme: base
+  themeVariables:
+    noteBkgColor: '#FBE87A'
+    noteBorderColor: '#D9BE2E'
+    noteTextColor: '#16324A'
+  sequence:
+    noteMargin: 20
+    boxMargin: 20
+    messageMargin: 45
+    actorMargin: 152
+  themeCSS: >-
+    rect[name=SP]{fill:none !important;stroke:none !important}
+    line[name=SP]{stroke:none !important} rect[name=HA]{fill:#FCE4F2
+    !important;stroke:#D6539B !important} rect[name=GZ]{fill:#EEF0F2
+    !important;stroke:#8A96A3 !important} rect[name=MPI]{fill:#DFF7F3
+    !important;stroke:#3FB6A8 !important} rect[name=TS]{fill:#FDEBD8
+    !important;stroke:#E2953A !important} rect[name=FS]{fill:#ECE6FB
+    !important;stroke:#9B84D6 !important} rect[name=PH]{fill:#DDF2FB
+    !important;stroke:#3FA9D6 !important}
+---
+sequenceDiagram
+autonumber
+participant SP as ⠀
+participant HA as HIS_Country_A
+participant GZ as Gazelle
+participant MPI as MPI
+participant TS as Terminology_Server_Country_A
+participant FS as Form_Server_Country_A
+participant PH as Public_Health_Server_Country_A
+Note over SP, PH: Script. Acting: team A (clinician and technician).<br/>Starting point: patient registered and the disease form published.<br/>Success: the notification reaches the public health server with data prefilled from the record.
+
+rect rgb(235, 245, 255)
+Note over SP, PH: Phase 1: Identify the patient
+HA->>GZ: ITI-78
+GZ->>MPI: ITI-78
+MPI-->>GZ: Return patient
+GZ-->>HA: Return patient
+end
+
+rect rgb(235, 245, 255)
+Note over SP, PH: Phase 2: Trigger in the EHR
+Note right of HA: Clinician records suspected<br/>diagnosis in the encounter<br/>(malaria, measles or dengue)
+HA->>HA: Check diagnosis code against<br/>the embedded trigger list<br/>(diagnosis code, disease)
+HA->>GZ: ITI-98 Lookup Code<br/>(national code)
+GZ->>TS: ITI-98 Lookup Code<br/>(national code)
+TS-->>GZ: Return terminology
+GZ-->>HA: Return terminology
+end
+
+rect rgb(235, 245, 255)
+Note over SP, PH: Phase 3: Retrieve the forms from the national form server (HL7 SDC Form Filler / Form Manager)
+HA->>GZ: Retrieve the forms for the disease<br/>(general + disease-specific form)<br/>SDC Questionnaire search by disease code<br/>GET Questionnaire?context=[system]|[disease-code]&status=active
+GZ->>FS: Retrieve the forms for the disease<br/>(general + disease-specific form)<br/>SDC Questionnaire search by disease code<br/>GET Questionnaire?context=[system]|[disease-code]&status=active
+FS-->>GZ: 200 OK Bundle searchset<br/>(general + disease-specific Questionnaire) /<br/>200 OK empty Bundle / 4xx OperationOutcome
+GZ-->>HA: 200 OK Bundle searchset<br/>(general + disease-specific Questionnaire) /<br/>200 OK empty Bundle / 4xx OperationOutcome
+alt Forms returned
+HA->>HA: Store Questionnaires in<br/>the local cache<br/>(canonical URL and version)
+else Form not returned or form server unreachable
+HA->>HA: Use the cached copy of the<br/>Questionnaires for this disease<br/>(same canonical URL and version)
+end
+end
+
+rect rgb(235, 245, 255)
+Note over SP, PH: Phase 4: Pre-fill and complete the forms in the EHR
+HA->>HA: Pre-fill general and<br/>disease-specific form<br/>from EHR data (SDC populate,<br/>initialExpression): patient,<br/>encounter, diagnosis, onset date,<br/>symptoms, vaccination status
+Note right of HA: Clinician sees the<br/>pre-filled forms
+Note right of HA: Clinician completes the<br/>remaining questions<br/>and confirms
+HA->>HA: Create QuestionnaireResponses<br/>(general + disease-specific,<br/>questionnaire = canonical|version)
+end
+
+rect rgb(235, 245, 255)
+Note over SP, PH: Phase 5: Send the notification (FHIR messaging)
+HA->>GZ: ITI-98 / ITI-101
+GZ->>TS: ITI-98 / ITI-101
+TS-->>GZ: Return terminology
+GZ-->>HA: Return terminology
+HA->>HA: Build notification message<br/>(Bundle type = message)
+HA->>GZ: Send notification message<br/>POST $process-message<br/>(Bundle type = message)
+GZ->>PH: Send notification message<br/>POST $process-message<br/>(Bundle type = message)
+PH->>PH: Validate and register<br/>the notification,<br/>assign notification ID
+PH-->>GZ: Response message with notification ID<br/>(200 OK / 4xx OperationOutcome)
+GZ-->>HA: Response message with notification ID<br/>(200 OK / 4xx OperationOutcome)
+HA->>HA: Store notification ID<br/>with the encounter
+Note over SP, PH: Continues in 2.3: the public health server feeds the national OMOP, then the regional OMOP (regional step not implemented for now)
+end

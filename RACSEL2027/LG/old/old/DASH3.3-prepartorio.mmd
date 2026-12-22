@@ -1,0 +1,99 @@
+---
+config:
+  theme: base
+  themeVariables:
+    fontFamily: "Inter, Segoe UI, Roboto, Helvetica, Arial, sans-serif"
+    noteBkgColor: "#2f6f9f"
+    noteBorderColor: "#2f6f9f"
+    noteTextColor: "#ffffff"
+    signalColor: "#173a4d"
+    signalTextColor: "#173a4d"
+    actorLineColor: "#b9c6cf"
+    sequenceNumberColor: "#ffffff"
+    labelBoxBkgColor: "#e4f1e8"
+    labelBoxBorderColor: "#009961"
+    loopTextColor: "#003d59"
+  sequence:
+    noteMargin: 20
+    boxMargin: 20
+    messageMargin: 45
+    actorMargin: 180
+  themeCSS: "rect[name=PUB]{fill:#ece4fb !important;stroke:#8a5cd6 !important} rect[name=REP]{fill:#e0ebfb !important;stroke:#2f6fd6 !important} rect[name=CDSS]{fill:#dcf3ef !important;stroke:#14a085 !important} .actor{stroke-width:1.5px} text.actor tspan{fill:#173a4d !important;font-weight:600}"
+---
+
+sequenceDiagram
+autonumber
+
+participant PUB as Herramienta_Autoría_CCG<br/>(Guideline Publisher)
+participant REP as Repositorio_CCG<br/>(Guideline Repository)
+participant CDSS as CDSS_País_A<br/>(Guideline Engine)
+
+Note over PUB, CDSS: FASE 0 - Preparación y distribución de guías clínicas computables<br/>Objetivo: disponer de reglas clínicas en el CDSS para evaluar contraindicaciones.
+
+rect rgb(238, 231, 250)
+
+    Note over PUB, REP: Etapa 0.1 - Elaboración y actualización de guías CCG
+
+    opt Actualización de una guía existente
+
+        PUB->>REP: QRPH-61 Search for Guidelines<br/>npm search term
+
+        REP-->>PUB: Lista de paquetes CCG disponibles
+
+        PUB->>REP: QRPH-62 Retrieve Guideline<br/>npm install package@version
+
+        REP-->>PUB: Paquete CCG (.tgz)
+
+    end
+
+    PUB->>PUB: Define o actualiza reglas clínicas<br/>de contraindicaciones e interacciones
+
+    PUB->>PUB: Genera los artefactos FHIR<br/>PlanDefinition, ActivityDefinition,<br/>Library y terminologías
+
+    PUB->>PUB: Genera y valida el paquete CCG
+
+    PUB->>PUB: npm shrinkwrap<br/>Fija las versiones de las dependencias
+
+end
+
+rect rgb(242, 247, 251)
+
+    Note over PUB, REP: Etapa 0.2 - Publicación de guías CCG
+
+    PUB->>REP: QRPH-63 Publish Guideline<br/>npm publish package
+
+    REP->>REP: Procesa, almacena y cataloga<br/>el paquete y su versión
+
+    REP-->>PUB: HTTP 200 OK
+
+end
+
+rect rgb(228, 244, 235)
+
+    Note over REP, CDSS: Etapa 0.3 - Distribución e incorporación de guías CCG
+
+    loop Sincronización de guías clínicas
+
+        CDSS->>REP: QRPH-61 Search for Guidelines<br/>npm search term
+
+        REP-->>CDSS: Lista de guías y versiones disponibles
+
+        opt Existe una guía nueva o actualizada
+
+            CDSS->>REP: QRPH-62 Retrieve Guideline<br/>npm install package@version
+
+            REP-->>CDSS: Paquete CCG (.tgz)
+
+            CDSS->>CDSS: Incorpora los artefactos FHIR<br/>y sus dependencias
+
+            CDSS->>CDSS: Carga las reglas clínicas<br/>en el motor de ejecución
+
+        end
+
+    end
+
+    Note over REP, CDSS: Guías clínicas disponibles<br/>para su ejecución mediante QRPH-64
+
+end
+
+Note over PUB, CDSS: FIN FASE 0 - Motor de reglas clínicas preparado.<br/>No se intercambian datos personales de pacientes.

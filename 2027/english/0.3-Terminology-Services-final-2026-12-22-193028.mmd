@@ -1,0 +1,46 @@
+%%{init: {'theme': 'base', 'themeVariables': {'noteBkgColor': '#FBE87A', 'noteBorderColor': '#D9BE2E', 'noteTextColor': '#16324A'}, 'sequence': {'noteMargin': 20, 'boxMargin': 20, 'messageMargin': 45, 'actorMargin': 297}, 'themeCSS': 'rect[name=CT]{fill:#E1E9FD !important;stroke:#6C86D6 !important} rect[name=SCR]{fill:#EEF0F2 !important;stroke:#8A96A3 !important} rect[name=TS]{fill:#FDEBD8 !important;stroke:#E2953A !important} rect[name=HA]{fill:#FCE4F2 !important;stroke:#D6539B !important}'}}%%
+sequenceDiagram
+autonumber
+participant CT as Country_Team
+participant SCR as RACSEL_Mapping_Script
+participant TS as Terminology_Server_Country_A
+participant HA as HIS_Country_A
+
+rect rgb(235, 245, 255)
+Note over CT, HA: Phase 1: Set up (pre-Connectathon)
+CT->>TS: Deploy Snowstorm from the<br/>RACSEL national backend
+CT->>TS: GET /CodeSystem?url=http://snomed.info/sct
+alt SNOMED CT edition not loaded
+TS-->>CT: 200 OK (empty Bundle)<br/>edition must be loaded before continuing
+else Edition loaded
+TS-->>CT: 200 OK (CodeSystem SNOMED CT,<br/>Latin-America Spanish Edition)
+end
+end
+
+rect rgb(235, 245, 255)
+Note over CT, HA: Phase 2: Map (pre-Connectathon)
+CT->>CT: Complete the XLSX template<br/>(local codes to SNOMED CT,<br/>ICD-10 or ICD-11)
+CT->>SCR: Run template conversion<br/>(XLSX to FHIR)
+alt Template with errors (invalid columns or codes)
+SCR-->>CT: Validation error report
+else Template valid
+SCR-->>CT: FHIR package<br/>(CodeSystem, ValueSet, ConceptMap)
+end
+end
+
+rect rgb(235, 245, 255)
+Note over CT, HA: Phase 3: Load and use (pre-Connectathon)
+CT->>TS: Load the FHIR package<br/>(POST / PUT of CodeSystem, ValueSet, ConceptMap)
+alt Invalid resource
+TS-->>CT: 400 Bad Request<br/>(OperationOutcome)
+else Load successful
+TS-->>CT: 201 Created / 200 OK
+end
+HA->>TS: SVCM ITI-101 Translate Code<br/>GET /ConceptMap/$translate?system=[local_system]<br/>&code=[local_code]&targetsystem=[shared_system]
+alt Local code without mapping
+TS-->>HA: 200 OK<br/>(Parameters result = false)
+else Mapping found
+TS-->>HA: 200 OK<br/>(Parameters result = true, shared code)
+end
+HA->>HA: Code the IPS with<br/>the shared code
+end

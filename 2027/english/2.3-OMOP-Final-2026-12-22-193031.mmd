@@ -1,0 +1,79 @@
+---
+config:
+  theme: base
+  themeVariables:
+    noteBkgColor: '#FBE87A'
+    noteBorderColor: '#D9BE2E'
+    noteTextColor: '#16324A'
+  sequence:
+    noteMargin: 20
+    boxMargin: 20
+    messageMargin: 45
+    actorMargin: 90
+  themeCSS: >-
+    rect[name=MED]{fill:#FCE1DE !important;stroke:#E0776A !important}
+    rect[name=HB]{fill:#FFF3CF !important;stroke:#C99A22 !important}
+    rect[name=SP]{fill:#DDF2FB !important;stroke:#3FA9D6 !important}
+    rect[name=OMOP]{fill:#E0F4EE !important;stroke:#4BAA8A !important}
+    rect[name=EPI]{fill:#E1E9FD !important;stroke:#6C86D6 !important}
+    rect[name=NB]{fill:#E2E9FD !important;stroke:#6C86D6 !important}
+    rect[name=RES]{fill:#F3E5F5 !important;stroke:#A05FB5 !important}
+    rect[name=RGA]{fill:#E4F5E1 !important;stroke:#7CC26A !important}
+---
+sequenceDiagram
+autonumber
+participant MED as Clinician_Country_B
+participant HB as HIS_Country_B
+participant SP as Public_Health_Server_Country_B
+participant OMOP as OMOP_Country_B
+participant EPI as Epidemiologist_Country_B
+participant NB as Node_Country_B
+participant RES as Regional_Results
+participant RGA as Regional_Analyst
+
+rect aliceblue
+Note over MED, RGA: Step 1: National notification (already defined)
+MED->>HB: Records suspected notifiable case<br/>completes forms, including comorbidities
+HB->>SP: Sends FHIR R4 notification
+SP-->>HB: Accepted, case identifier
+end
+
+rect aliceblue
+Note over MED, RGA: Step 2: Conversion to OMOP and analysis in the country
+SP->>SP: Pseudonymises the notification
+SP->>OMOP: Converts the FHIR notification to OMOP
+Note over SP, OMOP: Via ETL FHIR to OMOP with<br/>vocabulary mapping (see diagram 1)
+OMOP->>OMOP: Loads cases and records gaps
+EPI->>OMOP: National indicators and dashboard
+end
+
+rect aliceblue
+Note over MED, RGA: Step 3: Common definitions from the region
+RGA->>NB: Publishes versioned case definitions and study package
+NB->>EPI: Delivers the package to the country
+EPI->>OMOP: Imports the same definitions
+end
+
+rect aliceblue
+Note over MED, RGA: Step 4: From national to regional level, aggregates only
+Note over OMOP, RES: Individual data and the pseudonym do not leave the country
+EPI->>OMOP: Runs data quality checks
+OMOP-->>EPI: Quality results<br/>(critical failures: correct and repeat, nothing is sent)
+EPI->>OMOP: Runs the study package for the week
+OMOP-->>EPI: Aggregated results by disease, week, region, age and sex
+EPI->>EPI: Suppresses small cells and approves the submission
+EPI->>NB: Sends aggregated results and gap summary
+NB->>RES: Forwards to the region
+RES->>RES: Validates and consolidates the results of all countries
+break Versions do not match, damaged files or unsuppressed cells
+RES-->>NB: Rejected with report
+NB-->>EPI: Rejected with report
+end
+end
+
+rect aliceblue
+Note over MED, RGA: Step 5: Regional indicators
+RES->>RES: Same definitions as the countries<br/>by disease, week, region and country
+RGA->>RES: Regional dashboard and gap matrix
+RGA->>EPI: Consistency check: regional value for Country B<br/>must match the national value, except suppressed cells
+end

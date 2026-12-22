@@ -1,0 +1,109 @@
+---
+config:
+  theme: base
+  themeVariables:
+    fontFamily: "Inter, Segoe UI, Roboto, Helvetica, Arial, sans-serif"
+    noteBkgColor: "#2f6f9f"
+    noteBorderColor: "#2f6f9f"
+    noteTextColor: "#ffffff"
+    signalColor: "#173a4d"
+    signalTextColor: "#173a4d"
+    actorLineColor: "#b9c6cf"
+    sequenceNumberColor: "#ffffff"
+    labelBoxBkgColor: "#e4f1e8"
+    labelBoxBorderColor: "#009961"
+    loopTextColor: "#003d59"
+    activationBkgColor: "#e9ddfb"
+    activationBorderColor: "#8a5cd6"
+  sequence:
+    noteMargin: 20
+    boxMargin: 20
+    messageMargin: 45
+    actorMargin: 259
+  themeCSS: "rect[name=HA]{fill:#e0ebfb !important;stroke:#2f6fd6 !important} rect[name=MPI]{fill:#e3f1fb !important;stroke:#2a8fc9 !important} rect[name=TS]{fill:#ece4fb !important;stroke:#8a5cd6 !important} rect[name=GZ]{fill:#c9dbe6 !important;stroke:#003d59 !important} rect[name=CDSS]{fill:#eef1fb !important;stroke:#5468c9 !important} rect[name=P]{fill:#eef1fb !important;stroke:#5468c9 !important} rect[name=NA]{fill:#dcf3ef !important;stroke:#14a085 !important} rect[name=NLP]{fill:#eef1fb !important;stroke:#5468c9 !important} .actor{stroke-width:1.5px} text.actor tspan{fill:#173a4d !important;font-weight:600} .labelBox{fill:#e4f1e8 !important;stroke:#009961 !important}"
+---
+%% sequenceDiagram
+%% autonumber
+%% participant HA as HIS_País_A<br/>(del país)
+%% participant MPI as MPI<br/>(Gazelle, IHE)
+%% participant TS as Servidor_Terminológico_País_A<br/>(PH4H, por confirmar)
+%% participant GZ as Gazelle<br/>(IHE)
+%% participant CDSS as CDSS_País_A<br/>(nodo PH4H)
+%% participant P as Servicio_Prescripción_País_A<br/>(nodo PH4H)
+%% participant NA as Nodo_País_A<br/>(nodo PH4H)
+%% participant NLP as Servicio_Codificación_Automática
+%% Note over HA, NLP: GUION · Actúa: equipo de A (clínico y técnico).<br/>Punto de partida: paciente registrado, con medicamentos, alergias y diagnósticos en su IPS.<br/>Éxito: el CDSS alerta sobre la receta y el clínico decide, registrando el motivo.
+
+
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+sequenceDiagram
+autonumber
+participant HA as HIS_País_A<br/>(del país)
+participant MPI as MPI<br/>(Gazelle, IHE)
+participant TS as Servidor_Terminológico_País_A<br/>(PH4H, por confirmar)
+%%participant GZ as Gazelle<br/>(IHE)
+%%participant CDSS as CDSS_País_A<br/>(nodo PH4H)
+%%participant P as Servicio_Prescripción_País_A<br/>(nodo PH4H)
+participant NA as Nodo_País_A<br/>(nodo PH4H)
+Note over HA, NA: GUIÓN · Actúa: equipo de A (clínico y técnico).<br/>Punto de partida: paciente registrado y terminología de medicamentos cargada.<br/>Éxito: la receta estructurada y codificada queda en el servicio de prescripción (PHARM-5).
+
+rect rgb(242, 247, 251)
+
+Note over HA, NA: Fase 0: Identificación federada e inicio de la atención ambulatoria
+%%--- inciia parte nueva ----
+  rect rgb(242, 247, 251)
+    HA->>MPI: ITI-78 GET Patient ? identifier=system|value
+    MPI-->>HA: Retorna paciente
+
+
+    HA->>TS: ITI-98 / ITI-101
+    TS-->>HA: Retorna terminología
+
+    %%guarda IPS 
+    HA->>HA: Crea IPS 
+
+ rect rgb(242, 247, 251)
+    Note over HA, CDSS: Fase 1: Órdenes y prescripciones estructuradas con apoyo del CDSS
+    HA->>CDSS: Evalúa la prescripción propuesta con<br/>la medicación activa, alergias<br/>y contexto clínico
+    CDSS-->>HA: Resultado de la evaluación y<br/>alertas de interacción, si existen
+      opt Existen alertas de interacción
+      HA->>HA: Muestra alertas, severidad,<br/>evidencia y<br/>recomendaciones
+      HA->>HA: Modifica o cancela la<br/>prescripción, o justifica su<br/>continuidad cuando esté permitido
+      %%HA->>NA: Registra la alerta y la decisión clínica<br/>con autor y fecha
+      %%NA-->>HA: Decisión registrada
+        opt Se modifica la prescripción
+          HA->>CDSS: Reevalúa la prescripción modificada
+          CDSS-->>HA: Evaluación actualizada
+        end
+      end
+  end
+
+
+    HA->>NA: ITI-65: Guarda IPS 
+    NA-->>HA: ACK
+  end
+
+%%--fin parte nueva ----
+
+end
+
+
+
+rect rgb(242, 247, 251)
+  Note over HA, NA: Fase 1: PHARM-5 Submit Medication Order,  escenario de creación de una prescripción<br/>HIS_País_A = Medication Order Placer, Servicio_Prescripción = Medication Order Receiver
+    opt Hay una prescripción autorizada para emitir
+      HA->>HA: Verifica que el<br/>MedicationRequest sea<br/>consistente y ejecutable
+      HA->>NA: POST /MedicationRequest<br/>Content-Type: application/fhir+json<br/>Cuerpo: recurso MedicationRequest <br/> PHARM-5
+      NA->>NA: Procesa y almacena<br/>o reenvía la orden
+      NA-->>HA: HTTP 201 Created<br/>MedicationRequest creado con id y versión asignados
+      HA->>HA: Confirma la emisión<br/>de la prescripción
+    end
+end
+
+
+

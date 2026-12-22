@@ -1,0 +1,71 @@
+---
+config:
+  theme: base
+  themeVariables:
+    noteBkgColor: '#FBE87A'
+    noteBorderColor: '#D9BE2E'
+    noteTextColor: '#16324A'
+  sequence:
+    noteMargin: 20
+    boxMargin: 20
+    messageMargin: 45
+  themeCSS: >-
+    rect[name=MED]{fill:#FCE4F2 !important;stroke:#D6539B !important}
+    rect[name=PAIO]{fill:#DFF6E3 !important;stroke:#3FAE6B !important}
+    rect[name=REPR]{fill:#DDF2FB !important;stroke:#3FA9D6 !important}
+    rect[name=BRK]{fill:#ECE6FB !important;stroke:#9B84D6 !important}
+    rect[name=HB]{fill:#FFF3CF !important;stroke:#C99A22 !important}
+    rect[name=ESP]{fill:#FDEBD8 !important;stroke:#E2953A !important}
+    rect[name=NB]{fill:#E2E9FD !important;stroke:#6C86D6 !important}
+---
+sequenceDiagram
+autonumber
+participant MED as Primary_Care_Clinician
+participant PAIO as PAIO
+participant REPR as Regional_Repository
+participant BRK as Regional_Subscription_Server
+participant HB as HIS_Country_B
+participant ESP as Specialist_Country_B
+participant NB as Node_Country_B
+rect rgb(235,245,255)
+Note over MED, NB: Step 1: Consultation request (PAIO)
+MED->>PAIO: Requests consultation<br/>patient, reason, specialty, Country B
+PAIO->>PAIO: Creates consultation request document
+PAIO->>REPR: ITI-65: Saves request<br/>SubmissionSet intendedRecipient = Country B
+break Transaction rejected
+REPR-->>PAIO: OperationOutcome
+end
+REPR-->>PAIO: ACK
+end
+rect rgb(235,245,255)
+Note over MED, NB: Step 2: Routing by subscription
+REPR->>BRK: ITI-111: Resource Publish<br/>new consultation request
+BRK->>BRK: Matches the Country B Subscription
+BRK->>HB: ITI-112: Resource Notify<br/>DocumentReference of the request
+HB-->>BRK: 200 OK
+HB->>REPR: ITI-68: Retrieves request [via Node_Country_B]
+REPR-->>HB: Request document
+HB-->>ESP: Request in the specialty worklist
+end
+rect rgb(235,245,255)
+Note over MED, NB: Step 3: Country response (HIS)
+ESP->>HB: Reviews the request
+ESP->>HB: Writes and signs the consultation report
+HB->>HB: Creates report document<br/>context.related = request
+HB->>NB: ITI-65: Saves report<br/>SubmissionSet intendedRecipient = PAIO
+break Transaction rejected
+NB-->>HB: OperationOutcome
+end
+NB-->>HB: ACK
+end
+rect rgb(235,245,255)
+Note over MED, NB: Step 4: Notification and reading of the report (PAIO)
+NB->>BRK: ITI-111: Resource Publish<br/>new consultation report
+BRK->>BRK: Matches the PAIO Subscription
+BRK->>PAIO: ITI-112: Resource Notify<br/>DocumentReference of the report
+PAIO-->>BRK: 200 OK
+PAIO->>NB: ITI-68: Retrieves report
+NB-->>PAIO: Consultation report
+PAIO->>PAIO: Links the report to the request
+PAIO-->>MED: Report available in the patient record
+end

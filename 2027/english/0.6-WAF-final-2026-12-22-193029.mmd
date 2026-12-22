@@ -1,0 +1,68 @@
+---
+config:
+  theme: base
+  themeVariables:
+    noteBkgColor: '#FBE87A'
+    noteBorderColor: '#D9BE2E'
+    noteTextColor: '#16324A'
+  sequence:
+    noteMargin: 20
+    boxMargin: 20
+    messageMargin: 45
+    actorMargin: 191
+  themeCSS: >-
+    rect[name=CLI]{fill:#FCE4F2 !important;stroke:#D6539B !important}
+    rect[name=WAF]{fill:#FDE8D7 !important;stroke:#E07B39 !important}
+    rect[name=NA]{fill:#DDF2FB !important;stroke:#3FA9D6 !important}
+    rect[name=SIEM]{fill:#E4F5E1 !important;stroke:#7CC26A !important}
+    rect[name=CT]{fill:#E2E9FD !important;stroke:#6C86D6 !important}
+---
+sequenceDiagram
+autonumber
+participant CLI as FHIR_Client_Country_B
+participant WAF as WAF_Country_A<br/>Apache + ModSecurity + OWASP CRS
+participant NA as Node_Country_A (HAPI)
+participant SIEM as SIEM (ELK / Kibana)
+participant CT as Country_Team
+
+rect rgb(235, 245, 255)
+Note over CLI, CT: Phase 0: Preparation (before the event)
+CT->>WAF: WAF as reverse proxy in front of the node<br/>(HTTPS :443, credentials per country)
+WAF->>SIEM: Send logs (access, error, modsec_audit)
+end
+
+rect rgb(235, 245, 255)
+Note over CLI, CT: Phase 1: Legitimate FHIR traffic
+CLI->>WAF: PUT /Organization · POST /ServiceRequest · GET /Patient<br/>(application/fhir+json, with credentials)
+WAF->>WAF: Authenticate the country (case 5)<br/>Parse the FHIR JSON (case 2)<br/>Evaluate CRS with FHIR exclusions (cases 1, 3, 4)
+alt Clean request
+WAF->>NA: Forward the request
+NA-->>WAF: 200 OK / 201 Created
+WAF-->>CLI: 200 OK / 201 Created
+else False positive (rule not yet tuned)
+WAF-->>CLI: 403 Forbidden
+end
+WAF->>SIEM: Log the transaction
+end
+
+rect rgb(235, 245, 255)
+Note over CLI, CT: Phase 2: Unauthorised or malicious traffic
+alt No credentials or credentials of another country
+WAF-->>CLI: 401 Unauthorized (case 5)
+else Payload with attack (injection, XSS, LFI)
+WAF->>WAF: Anomaly score total ≥ threshold
+WAF-->>CLI: 403 Forbidden
+else Impersonation: requester ≠ authenticated country
+WAF->>WAF: Virtual patch: validate requester (case 6)
+WAF-->>CLI: 403 Forbidden
+end
+WAF->>SIEM: Log the blocked event
+end
+
+rect rgb(235, 245, 255)
+Note over CLI, CT: Phase 3: Diagnosis and tuning (work cycle)
+CT->>SIEM: Look up the event in Kibana / audit log
+SIEM-->>CT: Rule that fired and score
+CT->>WAF: Edit the rule or exclusion → httpd -t → reload
+CT->>CLI: Repeat the test (success criterion)
+end

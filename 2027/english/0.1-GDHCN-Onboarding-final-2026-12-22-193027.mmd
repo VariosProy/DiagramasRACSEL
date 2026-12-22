@@ -1,0 +1,62 @@
+---
+config:
+  theme: base
+---
+%%{init: {'theme': 'base', 'themeVariables': {'noteBkgColor': '#FBE87A', 'noteBorderColor': '#D9BE2E', 'noteTextColor': '#16324A'}, 'sequence': {'noteMargin': 20, 'boxMargin': 20, 'messageMargin': 45, 'actorMargin': 220}, 'themeCSS': 'rect[name=MOH]{fill:#FCE4F2 !important;stroke:#D6539B !important} rect[name=SEC]{fill:#EAF5D9 !important;stroke:#8DB54A !important} rect[name=REPO]{fill:#EEF0F2 !important;stroke:#8A96A3 !important} rect[name=TN]{fill:#E4F5E1 !important;stroke:#7CC26A !important}'}}%%
+sequenceDiagram
+autonumber
+participant MOH as Ministry_of_Health_Country_A
+participant SEC as GDHCN_Secretariat_WHO
+participant REPO as GitHub_Repo_Country_A
+participant TN as GDHCN
+
+rect rgb(235, 245, 255)
+Note over MOH, TN: Phase 1: Apply (pre-Connectathon)
+MOH->>SEC: Statement of interest<br/>(intention to join the GDHCN)
+MOH->>SEC: Designated contacts<br/>(business owner, technical, legal, key master)
+end
+
+rect rgb(235, 245, 255)
+Note over MOH, TN: Phase 2: Prepare cryptographic material (pre-Connectathon)
+MOH->>MOH: Create certificates<br/>per environment<br/>(TLS + CA, Upload UP,<br/>Signing Authority SCA)
+MOH->>MOH: Generate GPG key<br/>per authorised person
+MOH->>REPO: Publish public certificates<br/>(one private repository per environment)
+MOH->>SEC: Share the repository<br/>with the WHO bot
+MOH->>SEC: Letter of Application via secure channel<br/>(PH4H template, repository links and fingerprints)
+end
+
+rect rgb(235, 245, 255)
+Note over MOH, TN: Phase 3: Test at the Connectathon (WHO test environment)
+SEC->>REPO: Verify identities and key fingerprints
+alt Material incomplete or fingerprints do not match
+SEC-->>MOH: Correction request<br/>(onboarding on hold)
+else Material verified
+SEC->>TN: Configure country access<br/>to the test environment
+SEC-->>MOH: Access enabled
+end
+MOH->>TN: Connectivity test<br/>(mTLS with the country TLS certificate)
+alt TLS certificate not recognised
+TN-->>MOH: Handshake rejected<br/>(TLS Alert)
+else Connection accepted
+TN-->>MOH: mTLS channel established
+end
+Note over MOH, TN: Dry run
+MOH->>TN: Upload signing certificate DSC<br/>(signed with UP)
+alt UP signature invalid or DSC not issued by the country SCA
+TN-->>MOH: 400 Bad Request<br/>(certificate rejected)
+else DSC valid
+TN-->>MOH: 201 Created<br/>(DSC published)
+end
+MOH->>TN: Download the Trust List
+TN-->>MOH: 200 OK<br/>(Trust List with DSCs of all participants)
+MOH->>MOH: Validate sample<br/>certificates against<br/>the Trust List
+MOH->>TN: Revoke the test DSC
+TN-->>MOH: 204 No Content<br/>(DSC removed from the Trust List)
+end
+
+rect rgb(235, 245, 255)
+Note over MOH, TN: Phase 4: Production (after the event, depending on country readiness)
+MOH->>SEC: Production key material<br/>(offline signing by WHO)
+MOH->>TN: Readiness test<br/>(upload DSC, check Trust List, test revocation)
+SEC-->>MOH: Go-live confirmation<br/>on the production network
+end

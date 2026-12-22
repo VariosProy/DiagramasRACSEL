@@ -1,0 +1,52 @@
+---
+config:
+  theme: base
+---
+%%{init: {'theme': 'base', 'themeVariables': {'noteBkgColor': '#FBE87A', 'noteBorderColor': '#D9BE2E', 'noteTextColor': '#16324A'}, 'sequence': {'noteMargin': 20, 'boxMargin': 20, 'messageMargin': 45, 'actorMargin': 306}, 'themeCSS': 'rect[name=ARRB]{fill:#DDF2FB !important;stroke:#3FA9D6 !important} rect[name=HB]{fill:#FFF3CF !important;stroke:#C99A22 !important} rect[name=HA]{fill:#FCE4F2 !important;stroke:#D6539B !important} rect[name=ARRA]{fill:#DDF2FB !important;stroke:#3FA9D6 !important}'}}%%
+sequenceDiagram
+autonumber
+participant ARRB as ARR_Country_B
+participant HB as HIS_Country_B
+participant HA as HIS_Country_A
+participant ARRA as ARR_Country_A
+
+rect rgb(235, 245, 255)
+Note over ARRB, ARRA: Phase 1: Prepare the nodes (pre-Connectathon)
+HA->>HA: Install X.509 certificate<br/>and load the TrustStore<br/>(participant certificates)
+HB->>HB: Install X.509 certificate<br/>and load the TrustStore
+HA->>HA: Enable automatic audit<br/>logging to ARR_Country_A
+HB->>HB: Enable automatic audit<br/>logging to ARR_Country_B
+end
+
+rect rgb(235, 245, 255)
+Note over ARRB, ARRA: Phase 2: Untrusted connection (Connectathon)
+HB->>HA: ClientHello (mTLS) with invalid,<br/>expired or untrusted certificate
+HA->>HA: Chain validation against<br/>the TrustStore fails
+HA-->>HB: TLS Alert (Unknown CA / Handshake Failure)<br/>connection rejected
+HA->>ARRA: ITI-20 Record Audit Event<br/>POST /AuditEvent<br/>(Security Alert, node authentication failed)
+ARRA-->>HA: 201 Created
+HB->>ARRB: ITI-20 Record Audit Event<br/>POST /AuditEvent<br/>(failed connection attempt)
+ARRB-->>HB: 201 Created
+end
+
+rect rgb(235, 245, 255)
+Note over ARRB, ARRA: Phase 3: Trusted connection and data access (Connectathon)
+HB->>HA: ClientHello (mTLS) with valid certificate
+HA->>HA: TLS validation and<br/>revocation check OK
+HA-->>HB: mTLS channel established
+HB->>HA: GET /Patient/[id]/$summary<br/>(access to a patient record)
+alt Patient not found
+HA-->>HB: 404 Not Found<br/>(OperationOutcome)
+else Patient found
+HA-->>HB: 200 OK (IPS)
+end
+HA->>ARRA: ITI-20 Record Audit Event<br/>POST /AuditEvent<br/>(who, what, when, patient)
+alt AuditEvent invalid or ARR unavailable
+ARRA-->>HA: 400 Bad Request / no response
+HA->>HA: Store the event in a local<br/>queue and retry sending
+else Event accepted
+ARRA-->>HA: 201 Created
+end
+HB->>ARRB: ITI-20 Record Audit Event<br/>POST /AuditEvent<br/>(query sent to Country B)
+ARRB-->>HB: 201 Created
+end

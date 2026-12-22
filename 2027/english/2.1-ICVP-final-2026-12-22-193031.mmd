@@ -1,0 +1,76 @@
+---
+config:
+  theme: base
+  themeVariables:
+    noteBkgColor: '#FBE87A'
+    noteBorderColor: '#D9BE2E'
+    noteTextColor: '#16324A'
+  sequence:
+    noteMargin: 20
+    boxMargin: 20
+    messageMargin: 45
+    actorMargin: 150
+  themeCSS: >-
+    rect[name=IR]{fill:#FCE4F2 !important;stroke:#D6539B !important}
+    rect[name=MPI]{fill:#DFF7F3 !important;stroke:#3FB6A8 !important}
+    rect[name=TS]{fill:#FDEBD8 !important;stroke:#E2953A !important}
+    rect[name=NA]{fill:#DDF2FB !important;stroke:#3FA9D6 !important}
+    rect[name=AP]{fill:#DFF6E3 !important;stroke:#3FAE6B !important}
+    rect[name=W]{fill:#ECE6FB !important;stroke:#9B84D6 !important}
+    rect[name=ICVP]{fill:#FCE1DE !important;stroke:#E0776A !important}
+    rect[name=HB]{fill:#FFF3CF !important;stroke:#C99A22 !important}
+    rect[name=ITB]{fill:#E2E9FD !important;stroke:#6C86D6 !important}
+    rect[name=TN]{fill:#E4F5E1 !important;stroke:#7CC26A !important}
+---
+sequenceDiagram
+autonumber
+participant IR as IR_Country_A
+participant MPI as MPI
+participant TS as Terminology_Server_Country_A
+participant NA as Node_Country_A
+participant AP as Patient_App
+participant W as Wallet
+participant ICVP as ICVP_Service
+participant HB as HIS_Country_B
+participant ITB as ITB
+participant TN as GDHCN
+
+rect rgb(235, 245, 255)
+Note over IR, TN: Phase 0: Generate IPS
+IR->>MPI: ITI-78 <G>
+MPI-->>IR: Return patient
+IR->>TS: ITI-98 / ITI-101 <G>
+TS-->>IR: Return terminology
+IR->>IR: Create IPS ICVP
+IR->>NA: ITI-65: Save IPS ICVP <G>
+NA-->>IR: ACK
+end
+
+rect rgb(235, 245, 255)
+Note over IR, TN: Phase 1: Generate ICVP QR
+AP->>NA: ITI-67: Request IPS ICVP <G>
+NA-->>AP: Return document reference
+AP->>NA: ITI-68: Retrieve IPS ICVP <G>
+NA-->>AP: Return IPS ICVP
+AP->>AP: Select vaccine
+AP->>ICVP: Create ICVP QR
+ICVP-->>AP: ICVP QR generated
+opt Optional
+AP-->>W: Send ICVP
+end
+end
+
+rect rgb(235, 245, 255)
+Note over IR, TN: Phase 2: Verification in Country B
+Note over AP, W: Present QR (from App or Wallet)
+AP->>HB: Present ICVP QR
+opt Optional
+W-->>HB: Present ICVP QR
+end
+HB->>TN: Validate signature
+TN-->>HB: Signature OK
+HB->>ITB: Validate ICVP QR
+ITB-->>HB: Validation OK
+HB->>HB: View ICVP
+Note right of HB: Verification successful
+end

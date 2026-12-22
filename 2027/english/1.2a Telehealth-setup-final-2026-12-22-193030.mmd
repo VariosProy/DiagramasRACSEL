@@ -1,0 +1,64 @@
+---
+config:
+  theme: base
+  themeVariables:
+    noteBkgColor: '#FBE87A'
+    noteBorderColor: '#D9BE2E'
+    noteTextColor: '#16324A'
+  sequence:
+    noteMargin: 20
+    boxMargin: 20
+    messageMargin: 45
+  themeCSS: >-
+    rect[name=MED]{fill:#FCE4F2 !important;stroke:#D6539B !important}
+    rect[name=PAIO]{fill:#DFF6E3 !important;stroke:#3FAE6B !important}
+    rect[name=REPR]{fill:#DDF2FB !important;stroke:#3FA9D6 !important}
+    rect[name=BRK]{fill:#ECE6FB !important;stroke:#9B84D6 !important}
+    rect[name=HB]{fill:#FFF3CF !important;stroke:#C99A22 !important}
+    rect[name=ESP]{fill:#FDEBD8 !important;stroke:#E2953A !important}
+    rect[name=NB]{fill:#E2E9FD !important;stroke:#6C86D6 !important}
+    rect[name=OPS]{fill:#E4F5E1 !important;stroke:#7CC26A !important}
+---
+sequenceDiagram
+autonumber
+participant OPS as Regional_Technical_Team
+participant PAIO as PAIO
+participant REPR as Regional_Repository
+participant BRK as Regional_Subscription_Server
+participant HB as HIS_Country_B
+participant NB as Node_Country_B
+
+rect rgb(235,245,255)
+Note over OPS, NB: Step 0: Subscription preparation (pre-Connectathon)
+OPS->>BRK: Loads the DSUBm SubscriptionTopics<br/>DocumentReference and SubmissionSet events
+OPS->>REPR: Configures as Resource Notification Publisher<br/>to Regional_Subscription_Server
+OPS->>NB: Configures as Resource Notification Publisher<br/>to Regional_Subscription_Server
+end
+
+rect rgb(235,245,255)
+Note over OPS, NB: Step 1: The HIS subscribes to the consultations addressed to its country
+HB->>BRK: ITI-114: Searches available SubscriptionTopics
+BRK-->>HB: DSUBm topics
+HB->>BRK: ITI-110: Creates multi-patient Subscription<br/>filter intendedRecipient = Country B,<br/>type = consultation request
+BRK-->>HB: 201 Created - status requested
+BRK->>HB: ITI-112: Handshake notification
+HB-->>BRK: 200 OK
+BRK->>BRK: Subscription active
+end
+
+rect rgb(235,245,255)
+Note over OPS, NB: Step 2: PAIO subscribes to the reports addressed to PAIO
+PAIO->>BRK: ITI-110: Creates multi-patient Subscription<br/>filter intendedRecipient = PAIO,<br/>type = consultation report
+BRK-->>PAIO: 201 Created - status requested
+BRK->>PAIO: ITI-112: Handshake notification
+PAIO-->>BRK: 200 OK
+BRK->>BRK: Subscription active
+end
+
+rect rgb(235,245,255)
+Note over OPS, NB: Step 3: Verification
+HB->>BRK: ITI-113: Searches its Subscriptions
+BRK-->>HB: Subscription active
+PAIO->>BRK: ITI-113: Searches its Subscriptions
+BRK-->>PAIO: Subscription active
+end

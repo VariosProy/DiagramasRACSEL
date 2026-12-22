@@ -1,0 +1,29 @@
+---
+config:
+  theme: base
+---
+%%{init: {'theme': 'base', 'themeVariables': {'noteBkgColor': '#FBE87A', 'noteBorderColor': '#D9BE2E', 'noteTextColor': '#16324A'}, 'sequence': {'noteMargin': 20, 'boxMargin': 20, 'messageMargin': 45, 'actorMargin': 868}, 'themeCSS': 'rect[name=HA]{fill:#FCE4F2 !important;stroke:#D6539B !important} rect[name=NTP]{fill:#DFF7F3 !important;stroke:#3FB6A8 !important}'}}%%
+sequenceDiagram
+autonumber
+participant HA as HIS_Country_A
+participant NTP as Time_Server
+
+rect rgb(235, 245, 255)
+Note over HA, NTP: Phase 1: Continuous time synchronisation, IHE CT (before and during the Connectathon)
+loop Each synchronisation interval
+HA->>NTP: NTP request (UDP 123)
+alt Server unreachable (firewall or port blocked)
+NTP--xHA: No response
+HA->>HA: Log alert and retry<br/>in the next cycle
+else Response received
+NTP-->>HA: Reference UTC timestamp
+HA->>HA: Calculate offset and delay<br/>against the reference
+alt Offset within threshold
+HA->>HA: Keep the clock<br/>(no correction)
+else Offset above threshold (clock drift)
+HA->>HA: Discipline the local clock<br/>(skew/drift correction<br/>without restart)
+end
+end
+end
+Note over HA, NTP: System events (AuditEvent, documents) use the synchronised UTC timestamp
+end

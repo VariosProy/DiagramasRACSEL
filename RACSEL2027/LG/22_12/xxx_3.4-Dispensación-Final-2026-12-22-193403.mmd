@@ -1,0 +1,60 @@
+---
+config:
+  theme: base
+  themeVariables:
+    noteBkgColor: '#FBE87A'
+    noteBorderColor: '#D9BE2E'
+    noteTextColor: '#16324A'
+  sequence:
+    noteMargin: 20
+    boxMargin: 20
+    messageMargin: 45
+    actorMargin: 780
+  themeCSS: >-
+    rect[name=PHA]{fill:#FFF3CF !important;stroke:#C99A22 !important}
+    rect[name=GZ]{fill:#EEF0F2 !important;stroke:#8A96A3 !important}
+    rect[name=VHLA]{fill:#FCE1DE !important;stroke:#E0776A !important}
+    rect[name=P]{fill:#DDF2FB !important;stroke:#3FA9D6 !important}
+---
+sequenceDiagram
+autonumber
+participant PHA as Farmacia_País_A
+%%participant GZ as Gazelle
+%%participant VHLA as Servicio_VHL_A
+%%participant P as Servicio_Prescripción_País_A
+participant P as Nodo_País_A
+Note over PHA, P: Guion. Actúa: farmacia de A.<br/>Punto de partida: receta emitida en 3.2.<br/>Éxito: la farmacia dispensa y registra (PHARM-8), y la misma receta no se puede dispensar dos veces.
+
+rect rgb(235,245,255)
+Note over PHA, P: Fase 1: PHARM-7 Retrieve Medication Orders (FHIR R5)
+PHA->>P: GET /MedicationRequest?identifier=system|value<br/>Accept: application/fhir+json
+P-->>PHA: Bundle de búsqueda con MedicationRequest accesibles
+end
+
+%% rect rgb(235,245,255)
+%% Note over PHA, P: Fase 2: Validar la receta y autorizar la entrega
+%% PHA->>PHA: Verifica paciente, autenticidad y<br/>procedencia de la receta, prescriptor,<br/>vigencia y estado que permita dispensar
+%% PHA->>P: Solicita la reserva de la cantidad a entregar<br/>con receta, versión e identificador único de operación
+%% P->>P: Comprueba atómicamente estado vigente,<br/>entregas previas, saldo autorizado,<br/>repeticiones y reservas concurrentes
+%% P->>P: Reserva la cantidad e<br/>impide su uso por<br/>otra operación
+%% P-->>PHA: Reserva confirmada<br/>y cantidad autorizada
+%% end
+
+rect rgb(235,245,255)
+Note over PHA, P: Fase 2: Dispensación efectiva y PHARM-8 Submit Medication Dispense
+PHA->>PHA: Prepara el medicamento y<br/>comprueba la cantidad autorizada
+PHA->>PHA: Entrega la medicación y conserva un<br/>registro local durable de lo<br/>efectivamente dispensado y de la operación
+PHA->>PHA: Crea MedicationDispense con<br/>medicamento, cantidad, paciente,<br/>responsable, fecha de entrega y referencia<br/>authorizingPrescription a MedicationRequest
+PHA->>P: POST /MedicationDispense<br/>Content-Type: application/fhir+json<br/>Cuerpo: MedicationDispense con identificador único de dispensación
+P->>P: Valida registro y reserva,<br/>guarda la dispensación y actualiza<br/>saldo y estado de la receta de forma atómica
+P-->>PHA: HTTP 201 Created<br/>MedicationDispense con id y versión asignados
+PHA->>PHA: Guarda la confirmación y la<br/>referencia al registro central
+end
+
+%% rect rgb(235,245,255)
+%% Note over PHA, P: Fase 5: Consistencia y trazabilidad tras el registro confirmado
+%% Note over P, P: Entrega parcial: conservar únicamente el saldo y las repeticiones autorizados<br/>Sin entregas pendientes autorizadas: cerrar la receta según las reglas aplicables<br/>Una entrega parcial no implica completar toda la receta
+%% P->>P: Mantiene un registro consultable por<br/>usuarios autorizados, con vínculo receta-dispensación,<br/>farmacia, responsable y fecha
+%% PHA->>PHA: Muestra el comprobante y el estado<br/>confirmado o pendiente de conciliación
+%% Note over PHA, P: Resultado esperado: el equipo valida y dispensa una receta digital,<br/>y el registro de dispensación queda disponible y trazable,<br/>impidiendo una segunda dispensación no autorizada de la misma receta.
+%% end

@@ -1,0 +1,173 @@
+%%{init: {'theme': 'base', 'themeVariables': {'noteBkgColor': '#FBE87A', 'noteBorderColor': '#D9BE2E', 'noteTextColor': '#16324A'}, 'sequence': {'noteMargin': 20, 'boxMargin': 20, 'messageMargin': 45}, 'themeCSS': 'rect[name=HA]{fill:#FCE4F2 !important;stroke:#D6539B !important} rect[name=TS]{fill:#FDEBD8 !important;stroke:#E2953A !important} rect[name=NA]{fill:#DDF2FB !important;stroke:#3FA9D6 !important} rect[name=MPI]{fill:#DFF7F3 !important;stroke:#3FB6A8 !important} rect[name=AP]{fill:#DFF6E3 !important;stroke:#3FAE6B !important} rect[name=VHLA]{fill:#FCE1DE !important;stroke:#E0776A !important} rect[name=W]{fill:#ECE6FB !important;stroke:#9B84D6 !important} rect[name=NB]{fill:#E2E9FD !important;stroke:#6C86D6 !important} rect[name=HB]{fill:#FFF3CF !important;stroke:#C99A22 !important} rect[name=TSB]{fill:#FDEBD8 !important;stroke:#E2953A !important} rect[name=VHLB]{fill:#FCE1DE !important;stroke:#E0776A !important} rect[name=TN]{fill:#E4F5E1 !important;stroke:#7CC26A !important}'}}%%
+
+sequenceDiagram
+
+autonumber
+
+participant HA as HIS_País_A
+
+participant TS as Terminológico A
+
+participant NA as Nodo_País_A
+
+participant MPI as MPI
+
+participant AP as App_Paciente
+
+participant VHLA as Servicio VHL A
+
+participant W as Wallet
+
+participant NB as Nodo_País_B
+
+participant HB as HIS_País_B
+
+participant TSB as Terminológico B
+
+participant TN as GDHCN
+
+rect rgb(235, 245, 255)
+
+Note over HA, TN: Paso 0: Generar NPS (País A)
+
+HA->>MPI: ITI-78 [via Proxy_Gazzele]
+
+MPI-->>HA: Retorna paciente
+
+HA->>TS: ITI-98 / ITI-101 [via Proxy_Gazzele]
+
+TS-->>HA: Retorna terminologia
+
+HA->>HA: Crea NPS_A desde HCE de producción<br/>según guía nacional
+
+HA->>NA: ITI-65: Guarda NPS_A [via Proxy_Gazzele]
+
+NA-->>HA: ACK
+
+end
+
+rect rgb(235, 245, 255)
+
+Note over HA, TN: Paso 1: Origen (País A)
+
+activate AP
+
+AP->>NA: ITI-67: Solicita NPS_A [via Proxy_Gazzele]
+
+NA-->>AP: Devuelve referencia de documento
+
+AP->>NA: ITI-68: Obtener NPS_A [via Proxy_Gazzele]
+
+NA-->>AP: Retorna NPS_A
+
+AP->>AP: Seleccionar recursos
+
+AP->>VHLA: Crear VHL
+
+VHLA-->>AP: VHL Generado
+
+opt Opcional
+
+AP-->>W: Enviar VHL (Deeplink)
+
+end
+
+deactivate AP
+
+end
+
+rect rgb(235, 245, 255)
+
+Note over HA, TN: Paso 2: Lectura y confirmación (País B)
+
+Note over AP, HB: Paciente presenta QR (App o Wallet)
+
+AP->>HB: Presenta QR VHL
+
+opt Opcional
+
+W-->>HB: Presenta QR VHL
+
+end
+
+HB->>TN: Valida Firma (GDHCN)
+
+TN-->>HB: Firma OK
+
+HB->>VHLA: Obtener NPS_A desde VHL
+
+VHLA-->>HB: Retorna NPS_A con recursos seleccionados
+
+HB->>NB: ITI-67: Confirma NPS_A con el origen <G>
+
+NB->>NA: ITI-67 reenviado al País A
+
+NA-->>NB: Respuesta ITI-67: DocumentReference vigente
+
+NB-->>HB: NPS_A confirmado
+
+break NPS_A reemplazado o no encontrado en el origen
+
+HB->>HB: Solo visualizar, no incorporar
+
+end
+
+HB->>HB: Reconoce perfil NPS País A<br/>y visualiza
+
+end
+
+rect rgb(235, 245, 255)
+
+Note over HA, TN: Paso 3: Incorporación en el nuevo IPS-LAC (País B)
+
+Note over NB, TSB: Nueva atención (País B)
+
+HB->>HB: Identifica al paciente en su registro local<br/>admisión de la nueva atención, sin consultar al País A
+
+HB->>HB: Médico confirma que el NPS_A corresponde al paciente<br/>nombre, fecha de nacimiento y documento
+
+break Los datos no coinciden
+
+HB->>HB: No incorporar, solo visualizar
+
+end
+
+HB->>HB: Vincula el identificador del País A<br/>al paciente local
+
+HB->>NB: ITI-67 / ITI-68: IPS-LAC_B vigente<br/>por identificador local <G>
+
+NB-->>HB: IPS-LAC_B anterior o ninguno
+
+HB->>TSB: ITI-101: Traduce códigos de NPS_A <G>
+
+TSB-->>HB: Códigos de País B o sin equivalencia
+
+Note over HB, TSB: Decisión terminológica pendiente - ver opciones
+
+opt Otros documentos nacionales del paciente en País B
+
+HB->>NB: ITI-67: Documentos nacionales del paciente <G>
+
+NB-->>HB: Varias referencias
+
+loop Por cada documento
+
+HB->>NB: ITI-68: Obtener documento <G>
+
+NB-->>HB: Documento nacional
+
+end
+
+end
+
+HB->>HB: Compara entradas de NPS_A y de los documentos<br/>nacionales con IPS-LAC_B y el registro
+
+HB->>HB: Médico selecciona y valida entradas<br/>(las existentes no se duplican)
+
+HB->>HB: Genera nuevo IPS-LAC_B<br/>anterior + entradas seleccionadas
+
+HB->>NB: ITI-65: Guarda nuevo IPS-LAC_B<br/>reemplaza al anterior <G>
+
+NB-->>HB: ACK
+
+end
